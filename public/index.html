@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spiritual Maturity Quiz - His Tabernacle</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <div class="container">
+            <h1>His Tabernacle</h1>
+            <p class="tagline">To know God & make him known.</p>
+            <p>By loving God, saving souls & developing leaders.</p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container">
+        <div class="quiz-container">
+            <div id="quiz-container">
+                <!-- Quiz content will be loaded here -->
+                <div class="text-center">
+                    <p>Loading spiritual maturity assessment...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-analytics.js";
+        
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBW-FHTbYrFd2sihbZd4QEdOpk0YEw2i2Q",
+            authDomain: "gifts-test-cb66b.firebaseapp.com",
+            projectId: "gifts-test-cb66b",
+            storageBucket: "gifts-test-cb66b.firebasestorage.app",
+            messagingSenderId: "508826798868",
+            appId: "1:508826798868:web:83a4e8c72d0eb2b532d001",
+            measurementId: "G-ZD68G0TWSR"
+        };
+        
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+
+        // Global variables
+        let quizData = null;
+        let currentAnswers = {};
+        let currentView = 'intro';
+
+        // Load the JSON data
+        fetch('spiritual_quiz_data.json')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Quiz data loaded:', data);
+                quizData = data;
+                buildIntroInterface();
+            })
+            .catch(error => {
+                console.error('Error loading quiz data:', error);
+                document.getElementById('quiz-container').innerHTML = `
+                    <div class="card">
+                        <h2>Error Loading Quiz</h2>
+                        <p>We're having trouble loading the quiz data. Please refresh the page and try again.</p>
+                        <p class="color-secondary">Error: ${error.message}</p>
+                    </div>
+                `;
+            });
+
+        // Function to build the intro interface
+        function buildIntroInterface() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = `
+                <div class="card">
+                    <div class="card-header">
+                        <h2>${quizData.title}</h2>
+                        <p class="tagline">${quizData.description}</p>
+                    </div>
+                    
+                    <div class="key-ideas">
+                        <strong>Instructions:</strong> ${quizData.instructions}
+                    </div>
+                    
+                    <div class="mb-lg">
+                        <h3>The 7 Marks of a Disciple:</h3>
+                        <ul class="action-steps">
+                            ${quizData.categories.map(category => `
+                                <li><strong>${category.title}</strong> (${category.reference})</li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button class="btn btn-primary" onclick="startQuiz()">Begin Assessment</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Function to start the quiz
+        window.startQuiz = function() {
+            currentView = 'quiz';
+            buildQuizInterface();
+        }
+
+        // Function to build the quiz interface
+        function buildQuizInterface() {
+            const container = document.getElementById('quiz-container');
+            
+            let quizHTML = `
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Spiritual Maturity Assessment</h2>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%" id="progress-fill"></div>
+                        </div>
+                    </div>
+                    <form id="quiz-form">
+            `;
+
+            // Add each category
+            quizData.categories.forEach((category, categoryIndex) => {
+                quizHTML += `
+                    <div class="category-card" data-category="${categoryIndex}">
+                        <div class="category-title">${category.title}</div>
+                        <div class="category-subtitle">${category.reference}</div>
+                        <div class="key-ideas">${category.keyIdeas}</div>
+                        
+                        <div class="question-list">
+                `;
+
+                // Add questions for this category
+                category.questions.forEach((question, questionIndex) => {
+                    const questionId = `q_${categoryIndex}_${questionIndex}`;
+                    quizHTML += `
+                        <div class="question-item">
+                            <label for="${questionId}">${question}</label>
+                            <div class="scale-input">
+                                <span class="scale-labels">Never (1)</span>
+                                <input type="range" 
+                                       id="${questionId}" 
+                                       name="${questionId}"
+                                       min="1" 
+                                       max="10" 
+                                       value="5"
+                                       data-category="${categoryIndex}"
+                                       data-question="${questionIndex}"
+                                       onchange="updateProgress()">
+                                <span class="scale-labels">Always (10)</span>
+                                <span class="scale-value" id="value_${questionId}">5</span>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                quizHTML += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Add general reflection questions
+            if (quizData.generalReflection) {
+                quizHTML += `
+                    <div class="category-card">
+                        <div class="category-title">${quizData.generalReflection.title}</div>
+                        <div class="question-list">
+                `;
+
+                quizData.generalReflection.questions.forEach((question, questionIndex) => {
+                    const questionId = `general_${questionIndex}`;
+                    quizHTML += `
+                        <div class="question-item">
+                            <label for="${questionId}">${question}</label>
+                            <div class="scale-input">
+                                <span class="scale-labels">Never (1)</span>
+                                <input type="range" 
+                                       id="${questionId}" 
+                                       name="${questionId}"
+                                       min="1" 
+                                       max="10" 
+                                       value="5"
+                                       data-category="general"
+                                       data-question="${questionIndex}"
+                                       onchange="updateProgress()">
+                                <span class="scale-labels">Always (10)</span>
+                                <span class="scale-value" id="value_${questionId}">5</span>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                quizHTML += `
+                        </div>
+                    </div>
+                `;
+            }
+
+            quizHTML += `
+                    <div class="text-center mt-lg">
+                        <button type="submit" class="btn btn-primary">Get My Results</button>
+                    </div>
+                </form>
+            </div>
+            `;
+
+            container.innerHTML = quizHTML;
+
+            // Add event listeners
+            document.getElementById('quiz-form').addEventListener('submit', handleQuizSubmit);
+            
+            // Add range input listeners for real-time value display
+            document.querySelectorAll('input[type="range"]').forEach(input => {
+                input.addEventListener('input', function() {
+                    document.getElementById(`value_${this.id}`).textContent = this.value;
+                });
+            });
+        }
+
+        // Function to update progress
+        window.updateProgress = function() {
+            const totalQuestions = document.querySelectorAll('input[type="range"]').length;
+            const answeredQuestions = document.querySelectorAll('input[type="range"]:not([value="5"])').length;
+            const progress = (answeredQuestions / totalQuestions) * 100;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+        }
+
+        // Function to handle quiz submission
+        function handleQuizSubmit(event) {
+            event.preventDefault();
+            
+            // Collect all answers
+            const formData = new FormData(event.target);
+            const answers = {};
+            
+            // Group answers by category
+            quizData.categories.forEach((category, categoryIndex) => {
+                answers[category.id] = [];
+                category.questions.forEach((question, questionIndex) => {
+                    const questionId = `q_${categoryIndex}_${questionIndex}`;
+                    answers[category.id].push(parseInt(formData.get(questionId) || '5'));
+                });
+            });
+
+            // Calculate results and display
+            displayResults(answers);
+        }
+
+        // Function to calculate and display results
+        function displayResults(answers) {
+            currentView = 'results';
+            const container = document.getElementById('quiz-container');
+            
+            // Calculate overall statistics
+            const categoryScores = [];
+            let totalScore = 0;
+            let totalQuestions = 0;
+
+            quizData.categories.forEach((category, index) => {
+                const categoryAnswers = answers[category.id] || [];
+                const average = categoryAnswers.reduce((sum, val) => sum + val, 0) / categoryAnswers.length;
+                
+                let maturityLevel;
+                if (average <= 3) {
+                    maturityLevel = 'immature';
+                } else if (average <= 7) {
+                    maturityLevel = 'growing';
+                } else {
+                    maturityLevel = 'mature';
+                }
+
+                categoryScores.push({
+                    category: category,
+                    score: average,
+                    level: maturityLevel
+                });
+
+                totalScore += average * categoryAnswers.length;
+                totalQuestions += categoryAnswers.length;
+            });
+
+            const overallAverage = totalScore / totalQuestions;
+            let overallLevel;
+            if (overallAverage <= 3) {
+                overallLevel = 'immature';
+            } else if (overallAverage <= 7) {
+                overallLevel = 'growing';
+            } else {
+                overallLevel = 'mature';
+            }
+
+            let resultsHTML = `
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Your Spiritual Maturity Results</h2>
+                        <p class="tagline">Your journey of discipleship and growth in Christ</p>
+                    </div>
+                    
+                    <!-- Overall Score Summary -->
+                    <div class="result-card result-${overallLevel}" style="text-align: center; margin-bottom: 2rem;">
+                        <h3>Overall Spiritual Maturity Score</h3>
+                        <div style="font-size: 3rem; font-weight: bold; margin: 1rem 0;">
+                            ${overallAverage.toFixed(1)}/10
+                        </div>
+                        <div style="font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.1em;">
+                            ${overallLevel}
+                        </div>
+                    </div>
+
+                    <!-- Category Scores Grid -->
+                    <div class="scores-grid">
+                        ${categoryScores.map(item => `
+                            <div class="score-card score-${item.level}">
+                                <div class="score-category-title">${item.category.title}</div>
+                                <div class="score-reference">${item.category.reference}</div>
+                                <div class="score-visual">
+                                    <div class="score-circle">
+                                        <svg viewBox="0 0 36 36" class="circular-chart">
+                                            <path class="circle-bg"
+                                                d="M18 2.0845
+                                                a 15.9155 15.9155 0 0 1 0 31.831
+                                                a 15.9155 15.9155 0 0 1 0 -31.831"
+                                            />
+                                            <path class="circle"
+                                                stroke-dasharray="${item.score * 10}, 100"
+                                                d="M18 2.0845
+                                                a 15.9155 15.9155 0 0 1 0 31.831
+                                                a 15.9155 15.9155 0 0 1 0 -31.831"
+                                            />
+                                            <text x="18" y="20.35" class="percentage">${item.score.toFixed(1)}</text>
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div class="score-level">${item.level}</div>
+                                <div class="score-bar">
+                                    <div class="score-fill" style="width: ${(item.score / 10) * 100}%"></div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="results-actions">
+                        <button class="btn btn-primary" onclick="showDetailedResults()">View Detailed Feedback</button>
+                        <button class="btn btn-secondary" onclick="retakeQuiz()">Retake Assessment</button>
+                        <button class="btn btn-outline" onclick="showEmailModal()">Email Results</button>
+                    </div>
+
+                    <!-- Email Modal (Hidden by default) -->
+                    <div id="email-modal" class="modal hidden">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h3>Email Your Results</h3>
+                                <button class="modal-close" onclick="hideEmailModal()">&times;</button>
+                            </div>
+                            <div class="modal-body">
+                                <form id="email-form">
+                                    <div class="form-group">
+                                        <label for="user-email">Email Address:</label>
+                                        <input type="email" id="user-email" name="email" required placeholder="your.email@example.com">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="user-name">Name (Optional):</label>
+                                        <input type="text" id="user-name" name="name" placeholder="Your full name">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>
+                                            <input type="checkbox" id="include-detailed" name="includeDetailed" checked>
+                                            Include detailed feedback and action steps
+                                        </label>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>
+                                            <input type="checkbox" id="subscribe-updates" name="subscribeUpdates">
+                                            Subscribe to His Tabernacle spiritual growth updates
+                                        </label>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-outline" onclick="hideEmailModal()">Cancel</button>
+                                <button class="btn btn-primary" onclick="sendResults()">Send Results</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = resultsHTML;
+            
+            // Store detailed results for later viewing
+            window.detailedResults = { answers, categoryScores, overallAverage, overallLevel };
+        }
+
+        // Function to show detailed results
+        window.showDetailedResults = function() {
+            const container = document.getElementById('quiz-container');
+            const { answers, categoryScores, overallAverage, overallLevel } = window.detailedResults;
+            
+            let detailedHTML = `
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Detailed Spiritual Maturity Feedback</h2>
+                        <button class="btn btn-outline" onclick="showSummaryResults()" style="float: right;">← Back to Summary</button>
+                        <div style="clear: both;"></div>
+                    </div>
+                </div>
+            `;
+
+            // Show detailed feedback for each category
+            categoryScores.forEach((item, index) => {
+                const responseData = item.category.responses[item.level];
+                
+                detailedHTML += `
+                    <div class="result-card result-${item.level}">
+                        <div class="result-title">${item.category.title} - ${responseData.title}</div>
+                        <div class="category-subtitle">${item.category.reference}</div>
+                        <p><strong>Your Score:</strong> ${item.score.toFixed(1)}/10</p>
+                        
+                        <div class="result-scripture">
+                            <strong>${responseData.scripture.reference}:</strong> "${responseData.scripture.text}"
+                        </div>
+                        
+                        <p>${responseData.message}</p>
+                        
+                        <h4>Action Steps for Growth:</h4>
+                        <ul class="action-steps">
+                            ${responseData.actionSteps.map(step => `<li>${step}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            detailedHTML += `
+                <div class="card text-center">
+                    <button class="btn btn-outline" onclick="showSummaryResults()">← Back to Summary</button>
+                    <button class="btn btn-secondary" onclick="retakeQuiz()">Retake Assessment</button>
+                    <button class="btn btn-primary" onclick="showEmailModal()">Email Results</button>
+                </div>
+            `;
+
+            container.innerHTML = detailedHTML;
+        }
+
+        // Function to show summary results
+        window.showSummaryResults = function() {
+            const { answers } = window.detailedResults;
+            displayResults(answers);
+        }
+
+        // Function to retake quiz
+        window.retakeQuiz = function() {
+            currentAnswers = {};
+            buildIntroInterface();
+        }
+
+        // Function to print results
+        window.printResults = function() {
+            window.print();
+        }
+
+        // Email functionality
+        window.showEmailModal = function() {
+            document.getElementById('email-modal').classList.remove('hidden');
+        }
+
+        window.hideEmailModal = function() {
+            document.getElementById('email-modal').classList.add('hidden');
+        }
+
+        window.sendResults = function() {
+            const form = document.getElementById('email-form');
+            const formData = new FormData(form);
+            const email = formData.get('email');
+            const name = formData.get('name') || 'Friend';
+            const includeDetailed = formData.get('includeDetailed');
+            const subscribeUpdates = formData.get('subscribeUpdates');
+
+            if (!email) {
+                alert('Please enter a valid email address.');
+                return;
+            }
+
+            // Show loading state
+            const sendButton = document.querySelector('[onclick="sendResults()"]');
+            const originalText = sendButton.textContent;
+            sendButton.textContent = 'Sending...';
+            sendButton.disabled = true;
+
+            // Prepare email content
+            const { categoryScores, overallAverage } = window.detailedResults;
+            const emailContent = generateEmailContent(name, overallAverage, categoryScores, includeDetailed);
+
+            // Email service integration
+            console.log('Sending email to:', email);
+            sendEmailViaService(email, name, emailContent, subscribeUpdates)
+                .then(() => {
+                    // Success
+                    hideEmailModal();
+                    showSuccessMessage('Results sent successfully! Check your email.');
+                })
+                .catch((error) => {
+                    // Error handling
+                    console.error('Email send error:', error);
+                    showErrorMessage('Failed to send email. Please try again or contact support.');
+                })
+                .finally(() => {
+                    // Reset button
+                    sendButton.textContent = originalText;
+                    sendButton.disabled = false;
+                });
+        }
+
+        function generateEmailContent(name, overallScore, categoryScores, includeDetailed) {
+            let content = `
+                <h2>Spiritual Maturity Assessment Results for ${name}</h2>
+                <p><strong>Overall Score: ${overallScore.toFixed(1)}/10</strong></p>
+                
+                <h3>Category Breakdown:</h3>
+                <ul>
+            `;
+
+            categoryScores.forEach(item => {
+                content += `<li><strong>${item.category.title}:</strong> ${item.score.toFixed(1)}/10 (${item.level})</li>`;
+            });
+
+            content += '</ul>';
+
+            if (includeDetailed) {
+                content += '<h3>Detailed Feedback:</h3>';
+                categoryScores.forEach(item => {
+                    const responseData = item.category.responses[item.level];
+                    content += `
+                        <h4>${item.category.title} - ${responseData.title}</h4>
+                        <p><em>${item.category.reference}</em></p>
+                        <blockquote><strong>${responseData.scripture.reference}:</strong> "${responseData.scripture.text}"</blockquote>
+                        <p>${responseData.message}</p>
+                        <h5>Action Steps:</h5>
+                        <ul>
+                            ${responseData.actionSteps.map(step => `<li>${step}</li>`).join('')}
+                        </ul>
+                    `;
+                });
+            }
+
+            content += `
+                <hr>
+                <p><em>This assessment was generated by His Tabernacle's Spiritual Maturity Quiz.</em></p>
+                <p><strong>His Tabernacle</strong> - To know God & make him known.</p>
+            `;
+
+            return content;
+        }
+
+        async function sendEmailViaService(email, name, content, subscribe) {
+            // Option 1: Using EmailJS (Recommended)
+            if (typeof emailjs !== 'undefined') {
+                return emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', {
+                    to_email: email,
+                    to_name: name,
+                    subject: 'Your Spiritual Maturity Assessment Results',
+                    message_html: content,
+                    subscribe: subscribe
+                });
+            }
+
+            // Option 2: Using your own backend endpoint
+            const response = await fetch('/api/send-results', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: email,
+                    name: name,
+                    content: content,
+                    subscribe: subscribe
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to send email');
+            }
+
+            return response.json();
+        }
+
+        function showSuccessMessage(message) {
+            const successDiv = document.createElement('div');
+            successDiv.className = 'alert alert-success';
+            successDiv.textContent = message;
+            successDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--lake);
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: var(--radius-md);
+                box-shadow: var(--shadow-medium);
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(successDiv);
+            
+            setTimeout(() => {
+                successDiv.remove();
+            }, 5000);
+        }
+
+        function showErrorMessage(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'alert alert-error';
+            errorDiv.textContent = message;
+            errorDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--maple);
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: var(--radius-md);
+                box-shadow: var(--shadow-medium);
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(errorDiv);
+            
+            setTimeout(() => {
+                errorDiv.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
